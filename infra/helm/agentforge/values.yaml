@@ -1,0 +1,2 @@
+# Create the agentforge-config secret separately. This local demo uses ephemeral data.
+# Namespace must be agentforge.

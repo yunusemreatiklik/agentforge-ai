@@ -1,0 +1,117 @@
+name: AgentForge validation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -r requirements-dev.txt -r requirements-full.txt
+      - run: python -m pytest -q --cov=agentforge --cov-report=term-missing --junitxml=junit.xml
+      - run: python scripts/evaluate.py > regression.json
+      - run: python scripts/local_smoke.py > http-smoke.json
+      - run: python scripts/queue_smoke.py > queue-smoke.json
+      - run: python scripts/stress_v05.py > stress.json
+      - run: python scripts/trace_smoke.py > trace-smoke.json
+      - run: python scripts/benchmark_local.py > benchmark.json
+      - run: node --check agentforge/static/dashboard.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-evidence
+          path: |
+            junit.xml
+            regression.json
+            http-smoke.json
+            queue-smoke.json
+            stress.json
+            trace-smoke.json
+            benchmark.json
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -r requirements-dev.txt 'playwright>=1.50,<2'
+      - run: python -m playwright install --with-deps chromium
+      - run: SCREENSHOT_PATH=dashboard.png python scripts/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: dashboard, path: dashboard.png}
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -r requirements.txt
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - run: python scripts/smoke.py
+      - run: docker compose exec -T prometheus promtool check rules /etc/prometheus/alerts.yml
+      - if: always()
+        run: docker compose logs --tail=100
+      - if: always()
+        run: docker compose down -v
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r requirements.txt
+      - uses: helm/kind-action@v1
+        with: {cluster_name: agentforge}
+      - run: helm lint infra/helm/agentforge && helm template agentforge infra/helm/agentforge -n agentforge > helm-rendered.yaml
+      - run: docker build -t agentforge:local . && kind load docker-image agentforge:local --name agentforge
+      - run: kubectl apply -f infra/k8s/namespace.yaml && kubectl apply -f infra/k8s/demo-stack.yaml
+      - run: kubectl -n agentforge rollout status deployment/api --timeout=600s && kubectl -n agentforge rollout status deployment/worker --timeout=600s
+      - run: |
+          kubectl -n agentforge port-forward svc/api 8000:8000 > /tmp/port-forward.log 2>&1 &
+          python scripts/smoke.py
+      - if: always()
+        run: kubectl -n agentforge get pods && kubectl -n agentforge logs deployment/api --tail=100 && kubectl -n agentforge logs deployment/worker --tail=100
+  image-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t agentforge:security .
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: agentforge:security
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+  windows-local:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - name: First and repeated Windows bootstrap
+        shell: powershell
+        run: |
+          .\scripts\start-local.ps1 -WithTests -SetupOnly
+          .\scripts\start-local.ps1 -WithTests -SetupOnly
+      - name: Check actual Windows CMD entry points
+        run: .\.venv\Scripts\python.exe scripts/windows_cmd_smoke.py
+      - name: Real local process and resource smoke test
+        shell: powershell
+        run: |
+          .\.venv\Scripts\python.exe -m pip install psutil
+          .\.venv\Scripts\python.exe scripts/launcher_smoke.py | Out-File -Encoding utf8 launcher-windows.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: windows-local-evidence, path: launcher-windows.json}

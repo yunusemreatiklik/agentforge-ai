@@ -1,0 +1,18 @@
+groups:
+  - name: agentforge-demo
+    rules:
+      - alert: AgentForgeTargetDown
+        expr: up{job=~"agentforge-.*"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "AgentForge metrics target unavailable"}
+      - alert: AgentForgeWorkerFailures
+        expr: sum(increase(agentforge_queue_events_total{status="failed"}[5m])) > 0
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: "Durable queue job failed"}
+      - alert: AgentForgeHighAgentLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(agentforge_agent_duration_seconds_bucket[5m]))) > 2
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Demo agent p95 latency exceeds 2 seconds"}

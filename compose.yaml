@@ -1,0 +1,118 @@
+name: agentforge
+x-app-env: &app-env
+  DATABASE_URL: postgresql://agentforge:localdemo@db:5432/agentforge
+  RABBITMQ_URL: amqp://agentforge:localdemo@rabbit:5672/
+  WORKFLOW_ENGINE: langgraph
+  PROMETHEUS_URL: http://prometheus:9090
+  REDIS_URL: redis://redis:6379/0
+  REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-120}
+  A2A_KNOWLEDGE_URL: http://knowledge:8002/a2a
+  MCP_ENABLED: "1"
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  LLM_AGENT_MODE: ${LLM_AGENT_MODE:-0}
+  LLM_TOOL_MODE: ${LLM_TOOL_MODE:-0}
+  AGENTFORGE_REVIEW_KEY: ${AGENTFORGE_REVIEW_KEY:-}
+  AGENTFORGE_API_KEY: ${AGENTFORGE_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_FREE_TIER_CONFIRMED: ${GEMINI_FREE_TIER_CONFIRMED:-0}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: agentforge
+      POSTGRES_PASSWORD: localdemo
+      POSTGRES_DB: agentforge
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U agentforge -d agentforge']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  rabbit:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: agentforge
+      RABBITMQ_DEFAULT_PASS: localdemo
+    ports: ['127.0.0.1:15672:15672']
+    volumes: [rabbit-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+  knowledge:
+    build: .
+    command: [python, -m, agentforge.a2a]
+    environment:
+      DATABASE_URL: postgresql://agentforge:localdemo@db:5432/agentforge
+      A2A_PUBLIC_URL: http://knowledge:8002/a2a
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/.well-known/agent-card.json')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      db: {condition: service_healthy}
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: 'true'
+    ports: ['127.0.0.1:16686:16686']
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.5.0
+    command: [mlflow, server, --host, 0.0.0.0, --port, '5000', --backend-store-uri, 'sqlite:////mlflow/mlflow.db', --default-artifact-root, /mlflow/artifacts, --allowed-hosts, 'mlflow:5000,localhost:5000,127.0.0.1:5000']
+    volumes: [mlflow-data:/mlflow]
+    ports: ['127.0.0.1:5000:5000']
+  api:
+    build: .
+    environment: *app-env
+    ports: ['127.0.0.1:8000:8000']
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      db: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+      knowledge: {condition: service_healthy}
+      redis: {condition: service_started}
+      mlflow: {condition: service_started}
+      jaeger: {condition: service_started}
+  worker:
+    build: .
+    command: [python, -m, agentforge.worker]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/metrics', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    environment: *app-env
+    depends_on:
+      db: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+      knowledge: {condition: service_healthy}
+      redis: {condition: service_started}
+      mlflow: {condition: service_started}
+      jaeger: {condition: service_started}
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes: ['./infra/prometheus.yaml:/etc/prometheus/prometheus.yml:ro', './infra/alerts.yaml:/etc/prometheus/alerts.yml:ro']
+    ports: ['127.0.0.1:9090:9090']
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: localdemo
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ['127.0.0.1:3000:3000']
+volumes:
+  db-data:
+  rabbit-data:
+  mlflow-data:

@@ -1,0 +1,15 @@
+.git
+.env
+.venv
+*.db
+**/__pycache__
+.pytest_cache
+
+.env.*
+!.env.example
+work
+*.db-*
+*.sqlite*
+*.gguf
+.coverage
+evidence

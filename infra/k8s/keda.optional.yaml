@@ -1,0 +1,19 @@
+# Requires a separately installed KEDA operator and RabbitMQ.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata: {name: rabbit-auth, namespace: agentforge}
+spec:
+  secretTargetRef:
+    - {parameter: host, name: agentforge-config, key: RABBITMQ_URL}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: worker-queue, namespace: agentforge}
+spec:
+  scaleTargetRef: {name: worker}
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+    - type: rabbitmq
+      metadata: {protocol: amqp, queueName: agentforge.tasks, mode: QueueLength, value: '5'}
+      authenticationRef: {name: rabbit-auth}

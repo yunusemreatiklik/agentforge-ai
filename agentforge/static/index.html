@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentForge AI · Workflow console</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#e5eef3;background:#101822}
+*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:32px 20px}
+header{border-bottom:1px solid #38505e;margin-bottom:24px;padding-bottom:18px}
+h1,h2,h3,p{margin:0 0 .6em}h1{letter-spacing:-.04em;font-size:clamp(2rem,5vw,3.1rem)}
+small,#runtime,summary{color:#a4d7c9}h1 small{font-size:.38em;letter-spacing:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+section{padding:22px;border:1px solid #384956;border-radius:12px;background:#182431;min-width:0}
+h2{font-size:1.4rem}h3,summary{font-size:1rem;margin-top:1.4em}label{display:block;margin:.65em 0}
+input,select,textarea,button{font:inherit;color:inherit;background:#101923;border:1px solid #627a87;border-radius:6px;padding:9px;max-width:100%}
+select,textarea,input:not([type=checkbox]){width:100%}textarea{min-height:74px;resize:vertical}
+input[type=checkbox]{accent-color:#72e0c0}button{background:#8de1ca;color:#122522;font-weight:650;cursor:pointer;padding:9px 16px}
+button:disabled{opacity:.6;cursor:wait}a{color:#9bd4ff}nav,.row,#approval{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+nav{margin-top:18px}.row label,.product{flex:1;min-width:86px}.product,.chip{background:#203543;border-radius:5px;padding:8px}
+.product strong,.product small{display:block}#runtime{font-size:.86rem}.chip{font-size:.82rem}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.83rem}summary{cursor:pointer}
+:focus-visible{outline:3px solid #88d9ff;outline-offset:2px}[hidden]{display:none!important}
+@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:18px 12px}section{padding:16px}}
+</style></head><body><main>
+<header><h1>AgentForge AI <small>v0.5.0</small></h1><div id="runtime" role="status">Connecting to runtime…</div></header>
+<div class="layout"><section><h2>Workflow request</h2><form id="f">
+<label>API key (if configured)<input id="key" type="password" autocomplete="off"></label>
+<label>Mode<select id="mode"><option value="retail">SleepMatch retail</option><option value="engineering">Engineering operations</option></select></label>
+<label>Request<textarea id="prompt" required maxlength="2000">Find a suitable mattress within my budget.</textarea></label>
+<div id="preferences"><div class="row"><label>Budget (£)<input id="budget" type="number" min="1" max="100000" value="800"></label>
+<label>Firmness<input id="firmness" type="number" min="1" max="10" value="6"></label>
+<label>Position<select id="position"><option>side</option><option>back</option><option>stomach</option><option>mixed</option></select></label></div>
+<div class="row"><label><input type="checkbox" id="hot"> Runs hot</label><label><input type="checkbox" id="motion"> Motion sensitive</label></div></div>
+<label>Incident simulation<select id="incident"><option value="none">None</option><option value="catalog_unavailable">Catalog unavailable</option><option value="high_latency">High latency</option><option value="queue_backlog">Queue backlog</option></select></label>
+<label>Execution<select id="execution"><option value="run">Direct</option><option value="jobs">Queued (durable worker)</option></select></label>
+<nav><button>Run workflow</button><a href="/docs">API docs</a><a href="/metrics">Metrics</a></nav></form></section>
+<section><h2>Workflow result</h2><div id="summary" role="status">Submit a request to see the result.</div>
+<h3>Agent trace</h3><div class="row" id="trace">No run yet.</div>
+<h3>Human review</h3><div id="approval" aria-live="polite">No review required.</div>
+<details><summary>Evidence and raw result</summary><pre id="out">No evidence yet.</pre></details></section></div>
+</main><script src="/dashboard.js"></script></body></html>

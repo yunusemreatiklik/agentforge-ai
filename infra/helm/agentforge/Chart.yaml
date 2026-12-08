@@ -1,0 +1,6 @@
+apiVersion: v2
+name: agentforge
+description: Local single-node AgentForge demo stack
+version: 0.3.0
+appVersion: '0.3.0'
+type: application
