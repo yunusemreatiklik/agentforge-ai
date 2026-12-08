@@ -35,4 +35,8 @@ def main():
             if pending:wait(pending.values(),timeout=idle,return_when=FIRST_COMPLETED)
             else:time.sleep(idle)
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        logging.info('Local worker stopped; unfinished leases remain recoverable.')

@@ -22,7 +22,7 @@ async def lifespan(app):
     queue.init()
     configure()
     yield
-app=FastAPI(title='AgentForge AI',version='0.6.1',lifespan=lifespan)
+app=FastAPI(title='AgentForge AI',version='0.7.0',lifespan=lifespan)
 app.add_middleware(SecurityMiddleware)
 
 @app.exception_handler(DependencyError)

@@ -1,6 +1,6 @@
 """Optional Gemini narrative; deterministic decisions remain the source of truth."""
 import json, os, httpx
-from agentforge import gemini, local_model
+from agentforge import gemini, local_model, grounding
 
 def explain(result: dict) -> tuple[str,str]:
     if os.getenv('LOCAL_LLM_PORT'):
@@ -36,5 +36,9 @@ def agent_advice(role, evidence):
     """Optional separate model calls; no execution authority and no user prompt forwarding."""
     if os.getenv('LLM_AGENT_MODE')!='1' or os.getenv('LLM_TOOL_MODE')=='1':return None
     if role not in ('business','devops','qa'):raise ValueError('Unknown agent')
+    if os.getenv('LOCAL_LLM_PORT'):
+        result = {'recommendations': evidence} if role == 'business' else ({'checks': evidence} if role == 'qa' else {'diagnosis': evidence.get('diagnosis'), 'proposed_actions': evidence.get('actions', [])})
+        selected = grounding.summary(result, role)
+        return {'role': role, 'provider': 'llama.cpp' if selected['status'] == 'selected' else 'fallback', 'unverified_advice': '', 'grounding': selected}
     text,provider=explain({'agent_role':role,'evidence':evidence})
     return {'role':role,'provider':provider,'unverified_advice':text}

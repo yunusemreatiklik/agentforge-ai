@@ -1,10 +1,47 @@
-# AgentForge AI v0.6.1
+# AgentForge AI v0.7.0
+
+[![CI validation](https://github.com/yunusemreatiklik/agentforge-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/yunusemreatiklik/agentforge-ai/actions/workflows/ci.yml)
 
 A portfolio engineering platform combining an AI retail agent (SleepMatch-inspired synthetic catalog) with internal engineering operations. It provides a deterministic, inspectable multi-agent workflow, a separate knowledge service, optional LLM advice, human review, message queues, and deployment/observability configurations. The original SleepMatch submission is not modified. This is a **local demo**, not a production SaaS or a claim of commercial deployment.
 
-## Windows handoff and v0.6.1 hardening
+## Verified baseline and v0.7 changes
 
-The supplied Windows evidence records 219 successful tests (latest bootstrap report), Chrome end-to-end testing, actual LangGraph/MCP stdio, local llama.cpp model inference, PostgreSQL/pgvector, Redis, Prometheus, Grafana and MLflow file tracking. Gemini function selection and structured JSON were observed, but the final QA advisory was not validated. The ten-attempt validation allowance is exhausted. This release carries a nonsecret budget checkpoint so the source-only export cannot silently reset that allowance. The local model output remains **unverified advice**; a successful inference does not demonstrate factual accuracy. Docker/Kubernetes live deployments and RabbitMQ remain unverified. See [handoff validation](evidence/VALIDATION-v061.md).
+- [GitHub Actions run 48053555106](https://github.com/yunusemreatiklik/agentforge-ai/actions/runs/48053555106), commit `d87dac1` (8 December 2026): **all six jobs passed** — Python, Chromium, Windows, Docker Compose, Kubernetes/Kind and Trivy. This is the v0.6.1 security-patched baseline, not the v0.7 test result.
+- [Run 48052431783](https://github.com/yunusemreatiklik/agentforge-ai/actions/runs/48052431783): 242 tests passed; 83% statement coverage; RabbitMQ/LangGraph/MCP/A2A/pgvector stack smoke passed on Compose and Kind. Helm lint/template passed; Helm installation and KEDA scaling are not verified.
+- The [security scan](https://github.com/yunusemreatiklik/agentforge-ai/actions/runs/48053555106/job/147433146667) passed after upgrading Debian OpenSSL and zstd packages; the configured policy covers fixable HIGH/CRITICAL findings in the application image, not all security risks.
+- v0.7 replaces local-model free-text workflow advice with constrained evidence selection: the model selects an allowlisted ID, and application code renders a canonical, source-labelled fact. Invalid selections abstain. Gemini remains optional, unverified advice; the exhausted cloud budget is unchanged. This does not verify upstream data or prove general model accuracy.
+- [v0.7 validation and limitations](evidence/VALIDATION-v07.md).
+
+```mermaid
+flowchart LR
+    UI[Web dashboard / API] --> API[FastAPI]
+    API --> Direct[Direct workflow]
+    API --> Queue[Durable job + outbox]
+    Queue --> Worker[Worker / RabbitMQ]
+    Worker --> Direct
+    Direct --> Guard[Security + supervisor]
+    Guard --> Retail[Retail / business]
+    Guard --> Ops[Engineering / DevOps]
+    Retail --> QA[QA + evaluation]
+    Ops --> QA
+    Retail --> Knowledge[A2A knowledge / lexical RAG]
+    Ops --> Knowledge
+    Retail --> MCP[Allowlisted MCP tools]
+    Ops --> MCP
+    QA --> Ground[Optional local LLM fact selection]
+    Ground --> Result[Canonical fact or abstain]
+    QA --> Review[Human review audit]
+    Review --> DB[(SQLite / PostgreSQL)]
+    Queue --> DB
+    API --> Obs[Prometheus / OTLP / Grafana]
+    Worker --> Obs
+```
+
+The diagram shows supported paths and optional components, not an externally hosted production service. Human review records a decision only; it never executes infrastructure changes.
+
+## Historical Windows handoff and v0.6.1 hardening
+
+The supplied Windows evidence records 219 successful tests (historical bootstrap report), Chrome end-to-end testing, actual LangGraph/MCP stdio, local llama.cpp model inference, PostgreSQL/pgvector, Redis, Prometheus, Grafana and MLflow file tracking. Gemini function selection and structured JSON were observed, but the final QA advisory was not validated. The ten-attempt validation allowance is exhausted. This release carries a nonsecret budget checkpoint so the source-only export cannot silently reset that allowance. In that historical release, local model output was **unverified advice**; a successful inference does not demonstrate factual accuracy. At the time of this historical handoff, Docker/Kubernetes and RabbitMQ were unverified; the later CI runs above supersede that limitation. See [handoff validation](evidence/VALIDATION-v061.md).
 
 The v0.6.1 patch makes malformed local model responses fall back safely, isolates cached Gemini response objects, and retains the consumed budget across a new database. It never makes new paid or free Gemini requests during validation. No API key, downloaded model or runtime database is shipped.
 
@@ -137,14 +174,14 @@ Load `agentforge:local` into the cluster first. The Helm demo chart uses a fixed
 .\.venv\Scripts\python.exe scripts/browser_smoke.py
 ```
 
-Evidence files in `evidence/` record actual results, including the separate-process HTTP integration, actual OTLP protobuf export, two-worker queue recovery and a 200-request local HTTP benchmark. v0.5 local suite: 204 passed, 3 skipped, 79% overall statement coverage. v0.3 historical suite: 116 passed, 3 skipped, 77% overall statement coverage. The queue module and job runner each reached 100% in the local suite. See versioned `*-v03` files. The local regression dataset contains 64 synthetic scenarios; it is not a model accuracy benchmark. GitHub Actions is configured with independent unit/integration, Chromium, Compose, Kubernetes/Helm and Trivy image-security jobs, but has not been executed on GitHub. Security scanning results are not available. `tests/load/workflow.js` is an optional k6 load script (set `REQUESTS_PER_MINUTE` sufficiently high in a disposable local instance); it has not been executed. The local environment cannot install missing packages or run Docker/Kubernetes. These were the historical Linux limitations. The imported Windows reports document live pgvector, Redis, Grafana, MLflow file tracking, LangGraph, MCP and Chrome verification, and partial Gemini execution. RabbitMQ and KEDA remain unverified; Docker/Kubernetes and GitHub CI have not run. Helm lint/template, Compose config, kubeconform and actionlint passed on Windows; static checks do not establish deployment success.
+Evidence files in `evidence/` record actual results, including the separate-process HTTP integration, actual OTLP protobuf export, two-worker queue recovery and a 200-request local HTTP benchmark. v0.5 local suite: 204 passed, 3 skipped, 79% overall statement coverage. v0.3 historical suite: 116 passed, 3 skipped, 77% overall statement coverage. The queue module and job runner each reached 100% in the local suite. See versioned `*-v03` files. The local regression dataset contains 64 synthetic scenarios; it is not a model accuracy benchmark. GitHub Actions has now executed all six jobs on the security-patched v0.6.1 baseline (see the linked runs above). `tests/load/workflow.js` is an optional k6 load script (set `REQUESTS_PER_MINUTE` sufficiently high in a disposable local instance); it has not been executed. The local environment cannot install missing packages or run Docker/Kubernetes. These were the historical Linux limitations. The imported Windows reports document live pgvector, Redis, Grafana, MLflow file tracking, LangGraph, MCP and Chrome verification, and partial Gemini execution. RabbitMQ and Kubernetes were subsequently verified in GitHub CI. KEDA remains unverified. Helm lint/template, Compose config, kubeconform and actionlint passed on Windows; static checks do not establish deployment success.
 
 ## Security and limitations
 
 - Read-only allowlisted tools; no shell access, arbitrary URL fetching, infrastructure changes or secret exposure via tools. Prompt-injection filtering is a basic heuristic, not comprehensive protection. No multi-tenant isolation or strong identity/authz. Local demo configuration only.
 - Synthetic products/runbooks; lexical retrieval and rule-based recommendations. Do not claim medical advice, real product availability, neural retrieval accuracy, model training, production SLOs or verified autonomous decisions.
-- Optional LLM, MLflow and monitoring have independent service requirements. Dependency ranges and image tags are not a validated lockfile or supply-chain audit. No exactly-once guarantee or high availability. The DB outbox and leases are implemented and tested locally; PostgreSQL/pgvector passed a standalone live Windows profile, but the combined RabbitMQ/PostgreSQL integration is not yet live-validated. No heartbeat or tenant isolation. Optional KEDA configuration is not a verified scaling deployment.
-- Use actual executed results in a CV, distinguish implemented integration code from live-validated experience. This repository has not been pushed to GitHub.
+- Optional LLM, MLflow and monitoring have independent service requirements. Dependency ranges and image tags are not a validated lockfile or supply-chain audit. No exactly-once guarantee or high availability. The DB outbox and leases are implemented and tested locally; PostgreSQL/pgvector passed a standalone live Windows profile, and the combined RabbitMQ/PostgreSQL integration passed the baseline GitHub Compose and Kind smoke tests. No heartbeat or tenant isolation. Optional KEDA configuration is not a verified scaling deployment.
+- Use actual executed results in a CV, distinguish implemented integration code from live-validated experience. The public repository is available at https://github.com/yunusemreatiklik/agentforge-ai.
 
 ## References
 

@@ -10,6 +10,7 @@ from agentforge.a2a import remote_retrieve
 from agentforge.mcp_client import invoke
 from agentforge.operations import snapshot
 from agentforge.tool_agent import advise
+from agentforge import grounding
 
 class State(TypedDict):
     task: dict
@@ -95,6 +96,9 @@ def qa(s):
 def evaluation(s):
     r=s['result']; checks=r.get('checks',[])
     status='blocked' if r['status']=='blocked' else ('completed' if all(c['passed'] for c in checks) else 'failed')
+    if status == 'completed' and os.getenv('LOCAL_LLM_PORT'):
+        selected = grounding.summary(r)
+        return {**r,'status':status,'evaluation':{'passed':sum(c['passed'] for c in checks),'total':len(checks)},'llm_provider':'llama.cpp' if selected['status']=='selected' else 'fallback','llm_summary_unverified':'','llm_summary_grounded':selected}
     narrative,provider=explain({k:v for k,v in r.items() if k in ('recommendations','diagnosis','proposed_actions','message')}) if status=='completed' else ('','deterministic')
     return {**r,'status':status,'evaluation':{'passed':sum(c['passed'] for c in checks),'total':len(checks)},'llm_provider':provider,'llm_summary_unverified':narrative}
 

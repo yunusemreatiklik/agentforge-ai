@@ -29,7 +29,7 @@ def test_separate_reviewer_authority(client,monkeypatch):
 
 def test_capabilities(client,monkeypatch):
     assert client.get('/v1/capabilities').json()['queue_backend']=='disabled'
-    monkeypatch.setenv('QUEUE_BACKEND','local');r=client.get('/v1/capabilities').json();assert r['queue_backend']=='local' and r['version']=='0.6.1' and r['infrastructure_mutations'] is False
+    monkeypatch.setenv('QUEUE_BACKEND','local');r=client.get('/v1/capabilities').json();assert r['queue_backend']=='local' and r['version']=='0.7.0' and r['infrastructure_mutations'] is False
 
 @pytest.mark.parametrize('bad',[None,5,{},'text'])
 def test_a2a_invalid_parts(bad):
