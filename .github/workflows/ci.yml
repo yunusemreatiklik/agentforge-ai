@@ -1,4 +1,4 @@
-name: AgentForge validation
+﻿name: AgentForge validation
 on: [push, pull_request]
 permissions:
   contents: read
@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t agentforge:security .
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: agentforge:security
           format: table
@@ -115,3 +115,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: windows-local-evidence, path: launcher-windows.json}
+
